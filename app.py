@@ -5,11 +5,7 @@ import main_app
 
 st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
 a = '''
-<style>
-footer{
-    visibility: hidden;
-}
-</style>
+<style> #MainMenu {visibility: hidden;} footer {visibility: hidden;} </style>
 '''
 
 st.markdown(a, unsafe_allow_html=True)

@@ -3,6 +3,7 @@ from transformers import BlipForConditionalGeneration, BlipProcessor
 import torch
 from PIL import Image
 
+
 @st.cache_resource
 def load_model():
     print("Loading model...")
@@ -13,6 +14,11 @@ def load_model():
     print("Model loaded successfully!")
     return model, processor, device
 
+a = '''
+<style> #MainMenu {visibility: hidden;} footer {visibility: hidden;} </style>
+'''
+
+st.markdown(a, unsafe_allow_html=True)
 
 def predict_step(image):
     print("Generating caption...")

@@ -1,4 +1,10 @@
 import sqlite3
+import streamlit as st
+a = '''
+<style> #MainMenu {visibility: hidden;} footer {visibility: hidden;} </style>
+'''
+
+st.markdown(a, unsafe_allow_html=True)
 
 def create_tables():
     conn = sqlite3.connect('database.db')
