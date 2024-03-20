@@ -1,8 +1,6 @@
 import sqlite3
 import streamlit as st
 
-
-
 # Create a connection pool
 conn_pool = None
 

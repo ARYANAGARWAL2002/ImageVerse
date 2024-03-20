@@ -1,7 +1,6 @@
 import streamlit as st
 import database
 
-
 def login_page():
     with st.form("login_form"):
         st.write("""

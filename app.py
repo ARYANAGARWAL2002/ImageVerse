@@ -1,7 +1,8 @@
 import streamlit as st
+st.cache_data.clear()
 import login
 import signup
-import main_app
+import image_captioning
 
 st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
 
@@ -10,7 +11,7 @@ def main():
     query_params = st.query_params
     if "username" in query_params:
         username = query_params["username"][0]
-        main_app.app(username)
+        image_captioning.app(username)
     else:
         # Create a container for the login/signup section
         auth_container = st.container()
@@ -38,18 +39,6 @@ def main():
                         st.experimental_rerun()
                     else:
                         st.warning("Please log in to use the application.")
-
-    # Feedback section
-    st.sidebar.title("Feedback")
-    feedback = st.sidebar.text_area("Please provide your feedback:")
-
-    if st.sidebar.button("Submit Feedback"):
-        if feedback:
-            # You can add code here to handle the feedback submission
-            # For example, you can send the feedback to an email or save it to a file
-            st.success("Thank you for your feedback!")
-        else:
-            st.warning("Please enter some feedback before submitting.")
 
 if __name__ == "__main__":
     main()
