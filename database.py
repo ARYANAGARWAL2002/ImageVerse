@@ -1,55 +1,86 @@
 import sqlite3
 import streamlit as st
 
-# Create a connection pool
-conn_pool = None
-
-# Function to get a connection from the pool
-@st.experimental_singleton
+# Adjusted to use st.cache_resource in newer versions of Streamlit
+@st.cache_resource
 def get_connection():
-    global conn_pool
-    if conn_pool is None:
-        conn_pool = sqlite3.connect('database.db', check_same_thread=False)
-        conn_pool.row_factory = sqlite3.Row
-        create_tables(conn_pool)
-        add_users(conn_pool)
-    return conn_pool
+    return sqlite3.connect("database.db", check_same_thread=False)
 
-# Create the users table
 def create_tables(conn):
-    c = conn.cursor()
-    c.execute('''CREATE TABLE IF NOT EXISTS users
-                 (username TEXT PRIMARY KEY, password TEXT)''')
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            username TEXT PRIMARY KEY,
+            password TEXT
+        )
+    """)
     conn.commit()
 
-# Add initial user data
-def add_users(conn):
-    c = conn.cursor()
+def add_initial_users(conn):
+    cur = conn.cursor()
     users = [
         ('user1', 'password1'),
         ('user2', 'password2'),
-        # Add more users as needed
     ]
-    c.executemany("INSERT INTO users VALUES (?, ?)", users)
+    cur.executemany("INSERT OR IGNORE INTO users VALUES (?, ?)", users)
     conn.commit()
 
-# Authenticate user function
 def authenticate_user(username, password):
     conn = get_connection()
-    c = conn.cursor()
-    c.execute("SELECT password FROM users WHERE username = ?", (username,))
-    result = c.fetchone()
-    if result and result['password'] == password:
+    cur = conn.cursor()
+    cur.execute("SELECT password FROM users WHERE username = ?", (username,))
+    result = cur.fetchone()
+    if result and result[0] == password:
         return True
     return False
 
-# Add new user function
 def add_user(username, password):
     conn = get_connection()
-    c = conn.cursor()
+    cur = conn.cursor()
     try:
-        c.execute("INSERT INTO users VALUES (?, ?)", (username, password))
+        cur.execute("INSERT INTO users VALUES (?, ?)", (username, password))
         conn.commit()
         return True
     except sqlite3.IntegrityError:
         return False
+    # Removed conn.close() as it's managed by Streamlit's caching.
+
+def init_database():
+    conn = get_connection()
+    create_tables(conn)
+    add_initial_users(conn)
+
+# Streamlit app
+def main():
+    init_database()
+
+    st.title("User Authentication")
+
+    menu = ["Login", "Sign Up"]
+    choice = st.sidebar.selectbox("Menu", menu)
+
+    if choice == "Login":
+        username = st.sidebar.text_input("Username")
+        password = st.sidebar.text_input("Password", type="password")
+
+        if st.sidebar.button("Login"):
+            if authenticate_user(username, password):
+                st.success(f"Welcome, {username}!")
+            else:
+                st.error("Invalid username or password")
+
+    elif choice == "Sign Up":
+        username = st.sidebar.text_input("Username")
+        password = st.sidebar.text_input("Password", type="password")
+        confirm_password = st.sidebar.text_input("Confirm Password", type="password")
+
+        if st.sidebar.button("Sign Up"):
+            if password != confirm_password:
+                st.error("Passwords do not match")
+            elif add_user(username, password):
+                st.success("User registered successfully")
+            else:
+                st.error("Username already exists")
+
+if __name__ == "__main__":
+    main()
