@@ -3,7 +3,6 @@ import login
 import signup
 import main_app
 
-# Move this line to the top
 st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
 a = '''
 <style>
@@ -32,7 +31,7 @@ def main():
                 username = login.login_page()
                 if username:
                     # User logged in successfully, redirect to the main app page
-                    st.experimental_set_query_params(username=username)
+                    st.query_params = {"username": [username]}
                     st.experimental_rerun()
                 else:
                     st.warning("Please log in to use the application.")
@@ -43,7 +42,7 @@ def main():
                     username = login.login_page()
                     if username:
                         # User logged in successfully, redirect to the main app page
-                        st.experimental_set_query_params(username=username)
+                        st.query_params = {"username": [username]}
                         st.experimental_rerun()
                     else:
                         st.warning("Please log in to use the application.")
