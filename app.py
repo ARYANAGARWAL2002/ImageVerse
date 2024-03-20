@@ -4,11 +4,7 @@ import signup
 import main_app
 
 st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
-a = '''
-<style>  footer {visibility: hidden;} </style>
-'''
 
-st.markdown(a, unsafe_allow_html=True)
 def main():
     # Check if the user is already logged in
     query_params = st.query_params

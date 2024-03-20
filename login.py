@@ -1,10 +1,7 @@
 import streamlit as st
 import database
-a = '''
-<style>  footer {visibility: hidden;} </style>
-'''
 
-st.markdown(a, unsafe_allow_html=True)
+
 def login_page():
     with st.form("login_form"):
         st.write("""

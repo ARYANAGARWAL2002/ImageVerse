@@ -1,11 +1,7 @@
 import sqlite3
 import streamlit as st
 
-a = '''
-<style>  footer {visibility: hidden;} </style>
-'''
 
-st.markdown(a, unsafe_allow_html=True)
 
 # Create a connection pool
 conn_pool = None

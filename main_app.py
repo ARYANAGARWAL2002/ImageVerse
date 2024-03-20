@@ -14,11 +14,7 @@ def load_model():
     print("Model loaded successfully!")
     return model, processor, device
 
-a = '''
-<style>  footer {visibility: hidden;} </style>
-'''
 
-st.markdown(a, unsafe_allow_html=True)
 
 def predict_step(image):
     print("Generating caption...")
