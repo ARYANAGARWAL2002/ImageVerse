@@ -1,0 +1,91 @@
+import streamlit as st
+import login
+import signup
+
+# Set page configuration (must be the first Streamlit command)
+st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
+
+def main():
+    # Create a container for the login/signup section
+    auth_container = st.container()
+
+    with auth_container:
+        # Display login and signup options
+        option = st.sidebar.radio("Select an option", ["Login", "Sign Up"])
+
+        if option == "Login":
+            username = login.login_page()
+            if username:
+                # User logged in successfully, proceed to the main app
+                main_app(username)
+            else:
+                st.warning("Please log in to use the application.")
+        elif option == "Sign Up":
+            signup_successful = signup.signup_page()
+            if signup_successful:
+                # After successful signup, redirect to the login page
+                username = login.login_page()
+                if username:
+                    # User logged in successfully, proceed to the main app
+                    main_app(username)
+                else:
+                    st.warning("Please log in to use the application.")
+
+    # Main app section
+    main_app_container = st.container()
+
+    with main_app_container:
+        st.title("Image Captioning")
+        # Main app code goes here
+
+@st.cache_resource
+def load_model():
+    print("Loading model...")
+    model = VisionEncoderDecoderModel.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    feature_extractor = ViTFeatureExtractor.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    tokenizer = AutoTokenizer.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+    max_length = 16
+    num_beams = 4
+    gen_kwargs = {"max_length": max_length, "num_beams": num_beams}
+    print("Model loaded successfully!")
+    return model, feature_extractor, tokenizer, device, gen_kwargs
+
+def predict_step(image):
+    print("Generating caption...")
+    model, feature_extractor, tokenizer, device, gen_kwargs = load_model()
+    if image.mode != "RGB":
+        image = image.convert(mode="RGB")
+
+    pixel_values = feature_extractor(images=[image], return_tensors="pt").pixel_values
+    pixel_values = pixel_values.to(device)
+
+    output_ids = model.generate(pixel_values, **gen_kwargs)
+
+    preds = tokenizer.batch_decode(output_ids, skip_special_tokens=True)
+    preds = [pred.strip() for pred in preds]
+    print("Caption generated successfully!")
+    return preds[0]
+
+def main_app(username):
+    uploaded_file = st.file_uploader("Choose an image", type=["jpg", "jpeg", "png"])
+
+    if uploaded_file is not None:
+        image = Image.open(uploaded_file)
+        st.image(image, caption='Uploaded Image', use_column_width=True)
+
+        progress_bar = st.progress(0)
+        status_text = st.empty()
+        status_text.text("Loading model...")
+
+        caption = predict_step(image)
+
+        status_text.text("Caption generated!")
+        st.success(f"Caption: {caption}")
+
+    else:
+        st.warning("Please upload an image to generate a caption.")
+
+if __name__ == "__main__":
+    main()

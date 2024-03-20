@@ -1,0 +1,104 @@
+import streamlit as st
+from transformers import VisionEncoderDecoderModel, ViTFeatureExtractor, AutoTokenizer
+import torch
+from PIL import Image
+import os
+
+# Load the images from a directory
+IMAGES_DIR = "images"  # Replace with the path to your image directory
+images = []
+image_names = []
+
+for filename in os.listdir(IMAGES_DIR):
+    if filename.endswith(".jpg") or filename.endswith(".png"):
+        image_path = os.path.join(IMAGES_DIR, filename)
+        images.append(Image.open(image_path))
+        image_names.append(filename)
+
+@st.cache_resource
+def load_model():
+    print("Loading model...")
+    model = VisionEncoderDecoderModel.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    feature_extractor = ViTFeatureExtractor.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    tokenizer = AutoTokenizer.from_pretrained("nlpconnect/vit-gpt2-image-captioning")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+    max_length = 16
+    num_beams = 4
+    gen_kwargs = {"max_length": max_length, "num_beams": num_beams}
+    print("Model loaded successfully!")
+    return model, feature_extractor, tokenizer, device, gen_kwargs
+
+def predict_step(image):
+    print("Generating caption...")
+    model, feature_extractor, tokenizer, device, gen_kwargs = load_model()
+    if image.mode != "RGB":
+        image = image.convert(mode="RGB")
+
+    pixel_values = feature_extractor(images=[image], return_tensors="pt").pixel_values
+    pixel_values = pixel_values.to(device)
+
+    output_ids = model.generate(pixel_values, **gen_kwargs)
+
+    preds = tokenizer.batch_decode(output_ids, skip_special_tokens=True)
+    preds = [pred.strip() for pred in preds]
+    print("Caption generated successfully!")
+    return preds[0]
+
+def main():
+    st.title("Image Captioning")
+
+    search_query = st.text_input("Search for images", "")
+
+    if search_query:
+        matching_images = [image for image, name in zip(images, image_names) if search_query.lower() in name.lower()]
+        if matching_images:
+            st.subheader(f"Search Results for '{search_query}'")
+            cols = st.columns(len(matching_images))
+            for i, image in enumerate(matching_images):
+                with cols[i]:
+                    st.image(image, caption=image_names[i], use_column_width=True)
+                    if st.button(f"Generate Caption for {image_names[i]}"):
+                        caption = predict_step(image)
+                        st.success(f"Caption: {caption}")
+        else:
+            st.warning(f"No images found for '{search_query}'")
+
+    st.subheader("Upload an Image")
+    uploaded_file = st.file_uploader("Choose an image", type=["jpg", "jpeg", "png"])
+
+    if uploaded_file is not None:
+        image = Image.open(uploaded_file)
+        st.image(image, caption='Uploaded Image', use_column_width=True)
+
+        progress_bar = st.progress(0)
+        status_text = st.empty()
+        status_text.text("Loading model...")
+
+        caption = predict_step(image)
+
+        status_text.text("Caption generated!")
+        st.success(f"Caption: {caption}")
+
+        # Add feedback and rating functionality
+        st.write("Please rate the quality of the generated caption:")
+        rating = st.slider("Rate the caption", min_value=1, max_value=5, value=3, step=1)
+
+        feedback = st.text_area("Provide feedback (optional)")
+
+        if st.button("Submit Feedback"):
+            save_feedback(caption, rating, feedback)
+            st.success("Thank you for your feedback!")
+
+    else:
+        st.warning("Please upload an image or search for images to generate captions.")
+
+# Function to save feedback and rating (example implementation)
+def save_feedback(caption, rating, feedback):
+    # You can replace this with your own logic to store the feedback and rating
+    print(f"Caption: {caption}")
+    print(f"Rating: {rating}")
+    print(f"Feedback: {feedback}")
+
+if __name__ == "__main__":
+    main()
