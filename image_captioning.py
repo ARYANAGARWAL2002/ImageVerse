@@ -35,14 +35,28 @@ def generate_caption_and_speak(image):
     model, processor, device = load_model()
     image_preprocessed = preprocess_image(image).to(device)
     inputs = {"pixel_values": image_preprocessed}
+
+    # Create a progress bar
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+
+    for i in range(100):
+        # Update the progress bar with each new iteration
+        progress_bar.progress(i + 1)
+        status_text.text(f"Generating caption... {i + 1}%")
+
     output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
     caption = processor.decode(output[0], skip_special_tokens=True)
-    
+
     # Speak the caption
     tts = gTTS(text=caption, lang='en')
     audio_bytes = BytesIO()
     tts.write_to_fp(audio_bytes)
     audio_bytes.seek(0)
+
+    # Clear the progress bar and status text
+    progress_bar.empty()
+    status_text.empty()
 
     return caption, audio_bytes
 
@@ -96,14 +110,19 @@ def image_captioner_page(username):
             store_user_history(username, image, caption)
 
     # Feedback section
+    st.subheader("Share Your Feedback")
     feedback = st.text_area("We'd love to hear your thoughts! Please share your feedback.")
+
+    rating = st.slider("How would you rate your experience?", min_value=1, max_value=5, value=3, step=1)
+
     submit_feedback = st.button("Submit Feedback")
     if submit_feedback:
-        if feedback:
-            st.success("Thank you for your feedback!")
+        if feedback and rating:
+            st.success(f"Thank you for your feedback! You rated your experience {rating}/5.")
+            # Here, you can add code to store or process the feedback and rating
             feedback = ""  # Clear the feedback text after submission
         else:
-            st.error("Please provide some feedback before submitting.")
+            st.error("Please provide your feedback and rating before submitting.")
 
 if __name__ == "__main__":
     username = "Demo User"  # Placeholder username for demonstration purposes
