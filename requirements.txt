@@ -5,4 +5,3 @@ Pillow
 requests
 gTTS
 pygame
-pickle

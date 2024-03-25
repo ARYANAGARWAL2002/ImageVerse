@@ -26,13 +26,13 @@ def main():
             if username:  # Assuming login_page() returns the username on successful login
                 st.session_state.user_authenticated = True
                 st.session_state.username = username
-                st.experimental_rerun()
+                st.rerun()
         elif auth_option == "Sign Up":
             signup_successful = signup.signup_page()  # Assuming signup_page() returns True on successful signup
             if signup_successful:
                 # Automatically log in users after signup
                 st.session_state.user_authenticated = True
-                st.experimental_rerun()
+                st.rerun()
 
 if __name__ == "__main__":
     main()
