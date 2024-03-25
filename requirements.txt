@@ -1,4 +1,8 @@
-transformers
+
 torch
+transformers
 Pillow
-torchvision
+requests
+gTTS
+pygame
+pickle

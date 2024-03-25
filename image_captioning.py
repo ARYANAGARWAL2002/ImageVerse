@@ -5,11 +5,13 @@ from PIL import Image
 import requests
 from io import BytesIO
 from torchvision import transforms
+from user_history import store_user_history
+from history_page import show_history_page
+from gtts import gTTS
+import pygame
+import threading
 
-# Ensure the correct initialization of Streamlit page
-st.set_page_config(page_title=" Image Captioner", layout="wide")
-
-# Function to load the model and processor
+# Function to load the BLIP model and processor
 @st.cache_resource
 def load_model():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -19,57 +21,90 @@ def load_model():
 
 # Function to preprocess the image
 def preprocess_image(image):
+    image_for_model = image.resize((384, 384))
     transform = transforms.Compose([
-        transforms.Resize((384, 384)),
         transforms.ToTensor(),
         transforms.Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711))
     ])
-    image = transform(image)
-    return image.unsqueeze(0)
+    image_for_model = transform(image_for_model)
+    return image_for_model.unsqueeze(0)
+
+# Function to generate the image caption and speak it
+@st.cache_data
+def generate_caption_and_speak(image):
+    model, processor, device = load_model()
+    image_preprocessed = preprocess_image(image).to(device)
+    inputs = {"pixel_values": image_preprocessed}
+    output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
+    caption = processor.decode(output[0], skip_special_tokens=True)
+    
+    # Speak the caption
+    tts = gTTS(text=caption, lang='en')
+    audio_bytes = BytesIO()
+    tts.write_to_fp(audio_bytes)
+    audio_bytes.seek(0)
+
+    return caption, audio_bytes
+
+# Initialize pygame mixer
+pygame.mixer.init()
+
+# Function to asynchronously play the audio
+def play_audio(audio_bytes):
+    pygame.mixer.music.load(audio_bytes)
+    pygame.mixer.music.play()
 
 def app(username):
-    st.title(f"Welcome, {username} to the Image Captioner !")
+    st.title(f"Welcome, {username}, to VisionWords!")
+    st.sidebar.title("Navigation")
+    page = st.sidebar.radio("Go to", ["Image Captioner", "User History"])
 
-    # Select upload method
-    upload_method = st.radio("Upload image via", ["File", "URL"])
+    if page == "Image Captioner":
+        image_captioner_page(username)
+    elif page == "User History":
+        show_history_page(username)
 
+def image_captioner_page(username):
+    st.subheader("Image Captioner")
+    st.write("Upload an image or provide an image URL to generate a caption.")
+
+    upload_method = st.selectbox("Upload image via", ["File", "URL"])
     image = None
 
     if upload_method == "File":
         uploaded_file = st.file_uploader("Choose an image file", type=["jpg", "jpeg", "png"])
-        if uploaded_file is not None:
+        if uploaded_file:
             image = Image.open(uploaded_file).convert("RGB")
-
+            image = image.resize((512, 512))
     elif upload_method == "URL":
-        url = st.text_input("Or enter an image URL")
+        url = st.text_input("Enter an image URL")
         if url:
             try:
                 response = requests.get(url)
                 image = Image.open(BytesIO(response.content)).convert("RGB")
+                image = image.resize((512, 512))
             except Exception as e:
                 st.error(f"Error loading image: {e}")
 
     if image:
-        st.image(image, caption="Uploaded Image", width=300)
-
+        st.image(image, caption="Uploaded Image", use_column_width=True)
         if st.button("Generate Caption"):
             with st.spinner("Generating caption..."):
-                model, processor, device = load_model()
-                image_preprocessed = preprocess_image(image).to(device)
-                inputs = {"pixel_values": image_preprocessed}
-                output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
-                caption = processor.decode(output[0], skip_special_tokens=True)
+                caption, audio_bytes = generate_caption_and_speak(image)
                 st.success(f"Caption: {caption}")
+                threading.Thread(target=play_audio, args=(audio_bytes,)).start()
+            store_user_history(username, image, caption)
 
-    # Enhanced feedback section
-    st.header("Feedback")
+    # Feedback section
     feedback = st.text_area("We'd love to hear your thoughts! Please share your feedback.")
-    if st.button("Submit Feedback"):
+    submit_feedback = st.button("Submit Feedback")
+    if submit_feedback:
         if feedback:
             st.success("Thank you for your feedback!")
+            feedback = ""  # Clear the feedback text after submission
         else:
             st.error("Please provide some feedback before submitting.")
 
 if __name__ == "__main__":
-    username = "Demo User"  # Placeholder username for demonstration
+    username = "Demo User"  # Placeholder username for demonstration purposes
     app(username)

@@ -1,67 +1,94 @@
 import streamlit as st
-import login
-import signup
-import main_app
+from transformers import BlipForConditionalGeneration, BlipProcessor
+import torch
+from PIL import Image
+import requests
+from io import BytesIO
+from torchvision import transforms
+from user_history import store_user_history
+from history_page import show_history_page
 
-st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
+# Function to load the BLIP model and processor
+@st.cache_resource
+def load_model():
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-base").to(device)
+    processor = BlipProcessor.from_pretrained("Salesforce/blip-image-captioning-base")
+    return model, processor, device
 
-def main():
-    # Check if the user is already logged in
-    query_params = st.query_params
-    if "username" in query_params:
-        username = query_params["username"][0]
-        main_app.app(username)
-    else:
-        # Create a container for the login/signup section
-        auth_container = st.container()
+# Function to preprocess the image
+def preprocess_image(image):
+    # Resize the image to a smaller size (e.g., 384x384) for the model
+    image_for_model = image.resize((384, 384))
 
-        with auth_container:
-            # Display login and signup options
-            option = st.sidebar.radio("Select an option", ["Login", "Sign Up"])
+    transform = transforms.Compose([
+        transforms.ToTensor(),
+        transforms.Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711))
+    ])
+    image_for_model = transform(image_for_model)
+    return image_for_model.unsqueeze(0)
 
-            if option == "Login":
-                username = login.login_page()
-                if username:
-                    # User logged in successfully, redirect to the main app page
-                    st.experimental_set_query_params(username=username)
-                    st.experimental_rerun()
-                else:
-                    st.warning("Please log in to use the application.")
-            elif option == "Sign Up":
-                signup_successful = signup.signup_page()
-                if signup_successful:
-                    # After successful signup, redirect to the login page
-                    username = login.login_page()
-                    if username:
-                        # User logged in successfully, redirect to the main app page
-                        st.experimental_set_query_params(username=username)
-                        st.experimental_rerun()
-                    else:
-                        st.warning("Please log in to use the application.")
+# Function to generate the image caption
+@st.cache_data
+def generate_caption(image):
+    model, processor, device = load_model()
+    image_preprocessed = preprocess_image(image).to(device)
+    inputs = {"pixel_values": image_preprocessed}
+    output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
+    caption = processor.decode(output[0], skip_special_tokens=True)
+    return caption
+
+def app(username):
+    st.title(f"Welcome, {username}, to VisionWords!")
+
+    # Navigation menu
+    pages = {
+        "Image Captioner": image_captioner_page,
+        "User History": show_history_page,
+    }
+
+    selection = st.sidebar.radio("Go to", list(pages.keys()))
+
+    # Call the selected page function
+    pages[selection](username)
+
+def image_captioner_page(username):
+    # Main app logic
+    upload_method = st.radio("Upload image via", ["File", "URL"])
+    image = None
+    if upload_method == "File":
+        uploaded_file = st.file_uploader("Choose an image file", type=["jpg", "jpeg", "png"])
+        if uploaded_file is not None:
+            image = Image.open(uploaded_file).convert("RGB")
+            image = image.resize((512, 512))
+    elif upload_method == "URL":
+        url = st.text_input("Or enter an image URL")
+        if url:
+            try:
+                response = requests.get(url)
+                image = Image.open(BytesIO(response.content)).convert("RGB")
+                image = image.resize((512, 512))
+            except Exception as e:
+                st.error(f"Error loading image: {e}")
+
+    if image:
+        st.image(image, caption="Uploaded Image", use_column_width=True)
+        if st.button("Generate Caption"):
+            with st.spinner("Generating caption..."):
+                caption = generate_caption(image)
+            st.success(f"Caption: {caption}")
+            store_user_history(username, image, caption)
 
     # Feedback section
-    st.sidebar.title("Feedback")
-    feedback = st.sidebar.text_area("Please provide your feedback:")
-
-    if st.sidebar.button("Submit Feedback"):
+    feedback = st.text_area("We'd love to hear your thoughts! Please share your feedback.")
+    submit_feedback = st.button("Submit Feedback")
+    if submit_feedback:
         if feedback:
-            # You can add code here to handle the feedback submission
-            # For example, you can send the feedback to an email or save it to a file
             st.success("Thank you for your feedback!")
+            feedback = ""  # Clear the feedback text after submission
         else:
-            st.warning("Please enter some feedback before submitting.")
+            st.error("Please provide some feedback before submitting.")
 
 if __name__ == "__main__":
-    main()
-
-
-    st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
-a = '''
-<style>
-footer{
-    visibility: hidden;
-}
-</style>
-'''
-
-st.markdown(a, unsafe_allow_html=True)
+    username = "Demo User"  # Placeholder username for demonstration purposes
+    app(username)

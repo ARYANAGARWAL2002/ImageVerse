@@ -1,36 +1,30 @@
-# login.py
 import streamlit as st
 import database
+
+def load_css(file_name):
+    with open(file_name, "r") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
 
 def login_page():
-    st.subheader("Login")
-    username = st.text_input("Username")
-    password = st.text_input("Password", type="password")
+    load_css("style.css")  # Use the same CSS file
+    
+    st.title("Login")
+    st.write("Welcome back! Please enter your credentials to continue.")
+    
+    username = st.text_input("Username", placeholder="Your Username")
+    password = st.text_input("Password", type="password", placeholder="Your Password")
+    
     if st.button("Login"):
         if database.authenticate_user(username, password):
-            st.success(f"Welcome, {username}!")
-            return username
+            st.session_state.user_authenticated = True
+            st.session_state.username = username
+            st.experimental_rerun()
         else:
             st.error("Invalid username or password")
-    return None
 
-# signup.py
-import streamlit as st
-import database
-
-def signup_page():
-    st.subheader("Sign Up")
-    username = st.text_input("Username")
-    password = st.text_input("Password", type="password")
-    confirm_password = st.text_input("Confirm Password", type="password")
-    if st.button("Sign Up"):
-        if password != confirm_password:
-            st.error("Passwords do not match")
-            return False
-        elif database.add_user(username, password):
-            st.success("User registered successfully")
-            return True
-        else:
-            st.error("Username already exists")
-            return False
-    return False
+if __name__ == "__main__":
+    if 'user_authenticated' not in st.session_state:
+        st.session_state.user_authenticated = False
+    if 'username' not in st.session_state:
+        st.session_state.username = ''
+    login_page()
