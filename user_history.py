@@ -1,24 +1,26 @@
+import streamlit as st
+from PIL import Image
+from user_database import load_user_history
 
-import pickle
+def show_history_page(username):
+    st.title(f"{username}'s History")
+    user_history = load_user_history(username)
 
-# Function to store user history
-def store_user_history(username, image, caption):
-    history = load_user_history()
-    user_history = history.get(username, [])
-    user_history.append({"image": image, "caption": caption})
-    history[username] = user_history
-    save_user_history(history)
+    if user_history:
+        col1, col2 = st.columns(2)
 
-# Function to load user history
-def load_user_history():
-    try:
-        with open("user_history.pkl", "rb") as f:
-            history = pickle.load(f)
-    except (FileNotFoundError, EOFError):
-        history = {}
-    return history
+        with col1:
+            for i, (image_bytes, caption) in enumerate(user_history):
+                if i % 2 == 0:
+                    image = Image.frombytes("RGB", (512, 512), image_bytes)
+                    st.image(image, caption=f"Caption: {caption}", width=250)
 
-# Function to save user history
-def save_user_history(history):
-    with open("user_history.pkl", "wb") as f:
-        pickle.dump(history, f)
+        with col2:
+            for i, (image_bytes, caption) in enumerate(user_history):
+                if i % 2 != 0:
+                    image = Image.frombytes("RGB", (512, 512), image_bytes)
+                    st.image(image, caption=f"Caption: {caption}", width=250)
+    else:
+        st.warning("You don't have any history yet.")
+
+from user_database import store_user_history

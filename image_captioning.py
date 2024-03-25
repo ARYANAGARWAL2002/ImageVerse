@@ -5,11 +5,10 @@ from PIL import Image
 import requests
 from io import BytesIO
 from torchvision import transforms
-from user_history import store_user_history
-from history_page import show_history_page
-from gtts import gTTS
-import pygame
-import threading
+from user_history import store_user_history, show_history_page
+import pyttsx3
+
+
 
 # Function to load the BLIP model and processor
 @st.cache_resource
@@ -48,25 +47,20 @@ def generate_caption_and_speak(image):
     output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
     caption = processor.decode(output[0], skip_special_tokens=True)
 
+    # Display the caption text
+    st.success(f"Caption: {caption}")
+
     # Speak the caption
-    tts = gTTS(text=caption, lang='en')
-    audio_bytes = BytesIO()
-    tts.write_to_fp(audio_bytes)
-    audio_bytes.seek(0)
+    engine = pyttsx3.init()
+    engine.setProperty('rate', 150)  # Set speech rate (lower value for slower speech)
+    engine.say(caption)
+    engine.runAndWait()
 
     # Clear the progress bar and status text
     progress_bar.empty()
     status_text.empty()
 
-    return caption, audio_bytes
-
-# Initialize pygame mixer
-pygame.mixer.init()
-
-# Function to asynchronously play the audio
-def play_audio(audio_bytes):
-    pygame.mixer.music.load(audio_bytes)
-    pygame.mixer.music.play()
+    return caption
 
 def app(username):
     st.title(f"Welcome, {username}, to VisionWords!")
@@ -104,9 +98,7 @@ def image_captioner_page(username):
         st.image(image, caption="Uploaded Image", use_column_width=True)
         if st.button("Generate Caption"):
             with st.spinner("Generating caption..."):
-                caption, audio_bytes = generate_caption_and_speak(image)
-                st.success(f"Caption: {caption}")
-                threading.Thread(target=play_audio, args=(audio_bytes,)).start()
+                caption = generate_caption_and_speak(image)
             store_user_history(username, image, caption)
 
     # Feedback section
