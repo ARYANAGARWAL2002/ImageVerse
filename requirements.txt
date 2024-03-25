@@ -3,5 +3,4 @@ torch
 transformers
 Pillow
 requests
-gTTS
-pygame
+pyttsx3
