@@ -1,10 +1,19 @@
 import streamlit as st
-
-st.set_page_config(page_title="Image Captioning", page_icon=":camera:", layout="wide")
+st.set_page_config(
+        page_title="Vision-Words",
+        page_icon="📷",  # Camera icon
+        layout="wide",
+        initial_sidebar_state="expanded"
+    )
 
 import login
 import signup
 import image_captioning
+import user_history
+import ocr
+from image_compression import main as image_compression_main
+import about
+
 
 
 def main():
@@ -14,25 +23,51 @@ def main():
     if 'username' not in st.session_state:
         st.session_state.username = ''
 
+   
+    
+
     # Navigation
     if st.session_state.user_authenticated:
-        image_captioning.app(st.session_state.username)
+        with st.sidebar:
+            st.header(f"Welcome, {st.session_state.username}!")
+            page = st.radio("Go to", ["Image Captioner", "User History", "OCR", "Image Compression" ,"About"])
+
+        if page == "Image Captioner":
+            image_captioning.app(st.session_state.username)
+        elif page == "User History":
+            user_history.show_history_page(st.session_state.username)
+        elif page == "OCR":
+            ocr.ocr_app()
+        elif page == "Image Compression":
+            image_compression_main()
+        elif page == "About":
+            about.show_about_page()
     else:
         with st.sidebar:
+            st.header("Authentication")
             auth_option = st.radio("Choose an option", ["Login", "Sign Up"])
 
         if auth_option == "Login":
             username = login.login_page()
-            if username:  # Assuming login_page() returns the username on successful login
+            if username:
                 st.session_state.user_authenticated = True
                 st.session_state.username = username
-                st.experimental_rerun()
+                st.rerun()
         elif auth_option == "Sign Up":
-            signup_successful = signup.signup_page()  # Assuming signup_page() returns True on successful signup
+            signup_successful = signup.signup_page()
             if signup_successful:
-                # Automatically log in users after signup
                 st.session_state.user_authenticated = True
-                st.experimental_rerun()
+                st.rerun()
+
+        st.markdown("""
+            <style>
+                .stSidebar .sidebar-content {
+                    background-color: #F0F2F6;
+                    padding: 20px;
+                    border-radius: 8px;
+                }
+            </style>
+        """, unsafe_allow_html=True)
 
 if __name__ == "__main__":
     main()

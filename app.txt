@@ -5,8 +5,8 @@ from PIL import Image
 import requests
 from io import BytesIO
 from torchvision import transforms
-from user_history import store_user_history
-from history_page import show_history_page
+from user_history import store_user_history, show_history_page
+import pyttsx3
 
 # Function to load the BLIP model and processor
 @st.cache_resource
@@ -18,9 +18,7 @@ def load_model():
 
 # Function to preprocess the image
 def preprocess_image(image):
-    # Resize the image to a smaller size (e.g., 384x384) for the model
     image_for_model = image.resize((384, 384))
-
     transform = transforms.Compose([
         transforms.ToTensor(),
         transforms.Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711))
@@ -28,41 +26,58 @@ def preprocess_image(image):
     image_for_model = transform(image_for_model)
     return image_for_model.unsqueeze(0)
 
-# Function to generate the image caption
+# Function to generate the image caption and speak it
 @st.cache_data
-def generate_caption(image):
+def generate_caption_and_speak(image):
     model, processor, device = load_model()
     image_preprocessed = preprocess_image(image).to(device)
     inputs = {"pixel_values": image_preprocessed}
-    output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
-    caption = processor.decode(output[0], skip_special_tokens=True)
+
+    with st.spinner("Generating caption..."):
+        output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
+        caption = processor.decode(output[0], skip_special_tokens=True)
+
+    # Display the caption text
+    st.success(f"Caption: {caption}")
+
+    # Speak the caption
+    engine = pyttsx3.init()
+    engine.setProperty('rate', 150)  # Set speech rate
+    engine.say(caption)
+    engine.runAndWait()
+
     return caption
 
+# Modified function to save feedback with the username
+def save_feedback(username, feedback):
+    feedback_file = "user_feedback.txt"
+    with open(feedback_file, "a") as file:
+        file.write(f"Username: {username}, Feedback: {feedback}\n")
+
 def app(username):
-    st.title(f"Welcome, {username}, to VisionWords!")
+    st.sidebar.title("Navigation")
+    page = st.sidebar.radio("Go to", ["Image Captioner", "User History"])
 
-    # Navigation menu
-    pages = {
-        "Image Captioner": image_captioner_page,
-        "User History": show_history_page,
-    }
-
-    selection = st.sidebar.radio("Go to", list(pages.keys()))
-
-    # Call the selected page function
-    pages[selection](username)
+    if page == "Image Captioner":
+        image_captioner_page(username)
+    elif page == "User History":
+        show_history_page(username)
 
 def image_captioner_page(username):
-    # Main app logic
-    upload_method = st.radio("Upload image via", ["File", "URL"])
+    st.title(f"Welcome {username}")
+
+    st.write("Upload an image or provide an image URL to generate a caption.")
+
+    upload_method = st.selectbox("Upload image via", ["File", "URL"])
     image = None
+
     if upload_method == "File":
         uploaded_file = st.file_uploader("Choose an image file", type=["jpg", "jpeg", "png"])
-        if uploaded_file is not None:
+        if uploaded_file:
             image = Image.open(uploaded_file).convert("RGB")
             image = image.resize((512, 512))
     elif upload_method == "URL":
-        url = st.text_input("Or enter an image URL")
+        url = st.text_input("Enter an image URL")
         if url:
             try:
                 response = requests.get(url)
@@ -74,21 +89,21 @@ def image_captioner_page(username):
     if image:
         st.image(image, caption="Uploaded Image", use_column_width=True)
         if st.button("Generate Caption"):
-            with st.spinner("Generating caption..."):
-                caption = generate_caption(image)
-            st.success(f"Caption: {caption}")
-            store_user_history(username, image, caption)
+            caption = generate_caption_and_speak(image)
+            store_user_history(username, image, caption)  # Assuming implementation for storing user history
 
     # Feedback section
-    feedback = st.text_area("We'd love to hear your thoughts! Please share your feedback.")
+    st.subheader("Share Your Feedback")
+    feedback = st.text_area("Please share your feedback.")
     submit_feedback = st.button("Submit Feedback")
     if submit_feedback:
         if feedback:
             st.success("Thank you for your feedback!")
-            feedback = ""  # Clear the feedback text after submission
+            save_feedback(username, feedback)  # Now includes username
+            feedback = ""  # Optionally clear the feedback text area after submission
         else:
-            st.error("Please provide some feedback before submitting.")
+            st.error("Please provide your feedback before submitting.")
 
 if __name__ == "__main__":
-    username = "Demo User"  # Placeholder username for demonstration purposes
+    username = st.text_input("Enter your username", "Demo User")  # Changed to input for dynamic usernames
     app(username)

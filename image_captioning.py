@@ -1,17 +1,15 @@
 import streamlit as st
-from transformers import BlipForConditionalGeneration, BlipProcessor
-import torch
 from PIL import Image
 import requests
 from io import BytesIO
 from torchvision import transforms
-from user_history import store_user_history, show_history_page
 import pyttsx3
-
-
+from user_history import store_user_history
+from transformers import BlipForConditionalGeneration, BlipProcessor
+import torch
+import io
 
 # Function to load the BLIP model and processor
-@st.cache_resource
 def load_model():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-base").to(device)
@@ -28,52 +26,34 @@ def preprocess_image(image):
     image_for_model = transform(image_for_model)
     return image_for_model.unsqueeze(0)
 
-# Function to generate the image caption and speak it
-@st.cache_data
-def generate_caption_and_speak(image):
+# Function to generate the image caption
+def generate_caption(_image):
     model, processor, device = load_model()
-    image_preprocessed = preprocess_image(image).to(device)
+    image_preprocessed = preprocess_image(_image).to(device)
     inputs = {"pixel_values": image_preprocessed}
 
-    # Create a progress bar
-    progress_bar = st.progress(0)
-    status_text = st.empty()
-
-    for i in range(100):
-        # Update the progress bar with each new iteration
-        progress_bar.progress(i + 1)
-        status_text.text(f"Generating caption... {i + 1}%")
-
-    output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
-    caption = processor.decode(output[0], skip_special_tokens=True)
-
-    # Display the caption text
-    st.success(f"Caption: {caption}")
-
-    # Speak the caption
-    engine = pyttsx3.init()
-    engine.setProperty('rate', 150)  # Set speech rate (lower value for slower speech)
-    engine.say(caption)
-    engine.runAndWait()
-
-    # Clear the progress bar and status text
-    progress_bar.empty()
-    status_text.empty()
+    with st.spinner("Generating caption..."):
+        output = model.generate(**inputs, max_length=50, no_repeat_ngram_size=2)
+        caption = processor.decode(output[0], skip_special_tokens=True)
 
     return caption
 
+# Function to speak the caption
+def speak_caption(caption):
+    engine = pyttsx3.init()
+    engine.setProperty('rate', 150)  # Set speech rate
+    engine.say(caption)
+    engine.runAndWait()
+
+# Modified function to save feedback with the username
+def save_feedback(username, feedback):
+    feedback_file = "user_feedback.txt"
+    with open(feedback_file, "a") as file:
+        file.write(f"Username: {username}, Feedback: {feedback}\n")
+
 def app(username):
-    st.title(f"Welcome, {username}, to VisionWords!")
-    st.sidebar.title("Navigation")
-    page = st.sidebar.radio("Go to", ["Image Captioner", "User History"])
+    st.title(f"Welcome {username}")
 
-    if page == "Image Captioner":
-        image_captioner_page(username)
-    elif page == "User History":
-        show_history_page(username)
-
-def image_captioner_page(username):
-    st.subheader("Image Captioner")
     st.write("Upload an image or provide an image URL to generate a caption.")
 
     upload_method = st.selectbox("Upload image via", ["File", "URL"])
@@ -95,27 +75,25 @@ def image_captioner_page(username):
                 st.error(f"Error loading image: {e}")
 
     if image:
-        st.image(image, caption="Uploaded Image", use_column_width=True)
+        st.image(image, caption="Image", use_column_width=True)
         if st.button("Generate Caption"):
-            with st.spinner("Generating caption..."):
-                caption = generate_caption_and_speak(image)
-            store_user_history(username, image, caption)
+            caption = generate_caption(image)
+            st.success(f"Caption: {caption}")
+            speak_caption(caption)
+            store_user_history(username, image, caption)  # Assuming implementation for storing user history
 
-    # Feedback section
-    st.subheader("Share Your Feedback")
-    feedback = st.text_area("We'd love to hear your thoughts! Please share your feedback.")
-
-    rating = st.slider("How would you rate your experience?", min_value=1, max_value=5, value=3, step=1)
-
-    submit_feedback = st.button("Submit Feedback")
-    if submit_feedback:
-        if feedback and rating:
-            st.success(f"Thank you for your feedback! You rated your experience {rating}/5.")
-            # Here, you can add code to store or process the feedback and rating
-            feedback = ""  # Clear the feedback text after submission
-        else:
-            st.error("Please provide your feedback and rating before submitting.")
+        # Feedback section
+        st.subheader("Share Your Feedback")
+        feedback = st.text_area("Please share your feedback.")
+        submit_feedback = st.button("Submit Feedback")
+        if submit_feedback:
+            if feedback:
+                st.success("Thank you for your feedback!")
+                save_feedback(username, feedback)
+                feedback = ""
+            else:
+                st.error("Please provide your feedback before submitting.")
 
 if __name__ == "__main__":
-    username = "Demo User"  # Placeholder username for demonstration purposes
+    username = st.text_input("Enter your username", "Demo User")
     app(username)

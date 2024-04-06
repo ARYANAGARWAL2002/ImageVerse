@@ -2,13 +2,13 @@ import sqlite3
 from pathlib import Path
 import streamlit as st
 
-# Create the database file if it doesn't exist
+
 db_path = Path(__file__).parent / "user_history.db"
 
-# Use Streamlit's context manager to create a thread-safe SQLite connection
+
 conn = None
 
-@st.experimental_singleton
+@st.cache_resource
 def get_connection():
     global conn
     if not conn:
@@ -16,7 +16,7 @@ def get_connection():
         create_table()
     return conn
 
-# Function to store user history
+
 def store_user_history(username, image, caption):
     conn = get_connection()
     c = conn.cursor()
@@ -24,7 +24,7 @@ def store_user_history(username, image, caption):
               (username, image.tobytes(), caption))
     conn.commit()
 
-# Function to load user history
+
 def load_user_history(username):
     conn = get_connection()
     c = conn.cursor()
@@ -32,12 +32,12 @@ def load_user_history(username):
     user_history = c.fetchall()
     return user_history
 
-# Create the user_history table if it doesn't exist
+
 def create_table():
     c = conn.cursor()
     c.execute("""CREATE TABLE IF NOT EXISTS user_history
                  (username TEXT, image BLOB, caption TEXT)""")
     conn.commit()
 
-# Call the get_connection function to create the connection and table
+
 get_connection()
