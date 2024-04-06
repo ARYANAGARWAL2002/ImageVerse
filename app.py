@@ -1,6 +1,6 @@
 import streamlit as st
 st.set_page_config(
-        page_title="Vision-Words",
+        page_title="ImageVerse",
         page_icon="📷",  # Camera icon
         layout="wide",
         initial_sidebar_state="expanded"

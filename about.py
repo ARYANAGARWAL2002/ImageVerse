@@ -1,15 +1,12 @@
 import streamlit as st
 
 def show_about_page():
-    st.title("About Vision-Words")
+    st.title("About ImageVerse")
 
     st.write("""
         <div style="text-align: justify;">
             <p>
-                Vision-Words is a cutting-edge web application that harnesses the power of computer vision and image processing
-                technologies to provide users with a comprehensive suite of vision-related functionalities. Whether you're a
-                professional, a researcher, or an enthusiast, Vision-Words offers a range of tools to enhance your workflow and
-                simplify complex tasks.
+                ImageVerse is a versatile image processing application designed to cater to a variety of needs, ranging from image captioning to OCR (Optical Character Recognition) and image compression. With its intuitive interface and powerful features, ImageVerse aims to streamline image-related tasks for both personal and professional use.
             </p>
         </div>
     """, unsafe_allow_html=True)
@@ -66,7 +63,7 @@ def show_about_page():
     st.write("""
         <div style="text-align: center; margin-top: 20px;">
             <p>
-                Visit the respective pages to explore these functionalities and unlock the full potential of Vision-Words.
+                Visit the respective pages to explore these functionalities and unlock the full potential of ImageVerse.
             </p>
         </div>
     """, unsafe_allow_html=True)
