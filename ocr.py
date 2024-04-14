@@ -3,39 +3,45 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 import pytesseract
 import traceback
 import io
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Paragraph
+from reportlab.lib.styles import getSampleStyleSheet
+from docx import Document
 
-# Function to perform image pre-processing
+
 def preprocess_image(image):
-    # Convert to grayscale
     image = image.convert('L')
-    # Apply contrast enhancement
     enhancer = ImageEnhance.Contrast(image)
     image = enhancer.enhance(2.0)
-    # Apply sharpening filter
     image = image.filter(ImageFilter.SHARPEN)
+    image = image.filter(ImageFilter.GaussianBlur(radius=1))
+    image = image.filter(ImageFilter.MedianFilter(size=3))
+    image = image.filter(ImageFilter.EDGE_ENHANCE)
     return image
 
-# Function to perform OCR and draw bounding boxes on the image
-def perform_ocr_with_bounding_boxes(image):
+def perform_ocr(image):
     try:
-        # Perform OCR using pytesseract
         data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
-        # Create a new image object with the original image
         annotated_image = image.copy()
         draw = ImageDraw.Draw(annotated_image)
-        # Loop through the OCR data and draw bounding boxes
         for i in range(len(data['level'])):
             if data['text'][i]:
                 x, y, w, h = data['left'][i], data['top'][i], data['width'][i], data['height'][i]
                 draw.rectangle((x, y, x + w, y + h), outline='red')
-        ocr_result = pytesseract.image_to_string(image)
-        return annotated_image, ocr_result
+        ocr_text = pytesseract.image_to_string(image)
+        return annotated_image, ocr_text
     except Exception as e:
         st.error(f"An error occurred during OCR: {e}")
         traceback.print_exc()
         return None, None
 
-# Streamlit app for OCR
+def format_text(text, font_style):
+    if font_style == 'Bold':
+        text = '<b>{}</b>'.format(text)
+    elif font_style == 'Italic':
+        text = '<i>{}</i>'.format(text)
+    return text
+
 def ocr_app():
     st.title("OCR (Optical Character Recognition)")
     st.write(""" This application allows you to upload an image containing text, and it will use OCR to extract the text from the image. """)
@@ -56,40 +62,75 @@ def ocr_app():
             if apply_preprocessing:
                 with st.spinner("Preprocessing image..."):
                     preprocessed_image = preprocess_image(image)
-                with st.spinner("Performing OCR and drawing bounding boxes..."):
-                    annotated_image, ocr_result = perform_ocr_with_bounding_boxes(preprocessed_image)
+                with st.spinner("Performing OCR..."):
+                    annotated_image, ocr_text = perform_ocr(preprocessed_image)
             else:
-                with st.spinner("Performing OCR and drawing bounding boxes..."):
-                    annotated_image, ocr_result = perform_ocr_with_bounding_boxes(image)
+                with st.spinner("Performing OCR..."):
+                    annotated_image, ocr_text = perform_ocr(image)
 
-            if annotated_image is None and ocr_result is None:
+            if annotated_image is None and ocr_text is None:
                 st.warning("OCR failed. Please try again with a different image.")
             else:
-                formatted_text = format_text(ocr_result, font_style)
                 st.subheader("OCR Result:")
-                st.write(formatted_text, unsafe_allow_html=True)
+                st.write(format_text(ocr_text, font_style), unsafe_allow_html=True)
                 st.subheader("Image with Bounding Boxes:")
                 st.image(annotated_image, caption="Annotated Image", use_column_width=True)
 
-                # Create a download button for the OCR text
-                text_bytes = ocr_result.encode('utf-8')
-                text_download = io.BytesIO(text_bytes)
-                st.download_button(
-                    label="Download OCR Text",
-                    data=text_download,
-                    file_name="ocr_text.txt",
-                    mime="text/plain"
-                )
+                pdf_bytes = generate_pdf(ocr_text)
+                word_bytes = generate_word(ocr_text)
+                txt_bytes = ocr_text.encode('utf-8')
 
-# Function to format the OCR text
-def format_text(text, font_style):
-    if font_style == 'Bold':
-        text = '<b>{}</b>'.format(text)
-    elif font_style == 'Italic':
-        text = '<i>{}</i>'.format(text)
-    return text
+                if pdf_bytes is not None:
+                    st.download_button(
+                        label="Download as PDF",
+                        data=pdf_bytes,
+                        file_name="ocr_output.pdf",
+                        mime="application/pdf"
+                    )
 
-# Main function
+                if word_bytes is not None:
+                    st.download_button(
+                        label="Download as Word",
+                        data=word_bytes,
+                        file_name="ocr_output.docx",
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    )
+
+                if txt_bytes is not None:
+                    st.download_button(
+                        label="Download as TXT",
+                        data=txt_bytes,
+                        file_name="ocr_output.txt",
+                        mime="text/plain"
+                    )
+
+def generate_pdf(ocr_text):
+    try:
+        pdf_file = io.BytesIO()
+        doc = SimpleDocTemplate(pdf_file, pagesize=letter)
+        elements = []
+        formatted_text = format_text(ocr_text, 'Normal')
+        elements.append(Paragraph(formatted_text, getSampleStyleSheet()["BodyText"]))
+        doc.build(elements)
+        return pdf_file.getvalue()
+    except Exception as e:
+        st.error(f"Error generating the PDF: {e}")
+        traceback.print_exc()
+        return None
+
+def generate_word(ocr_text):
+    try:
+        doc = Document()
+        formatted_text = format_text(ocr_text, 'Normal')
+        doc.add_paragraph(formatted_text)
+        doc_bytes = io.BytesIO()
+        doc.save(doc_bytes)
+        return doc_bytes.getvalue()
+    except Exception as e:
+        st.error(f"Error generating the Word document: {e}")
+        traceback.print_exc()
+        return None
+
 def main():
     ocr_app()
 

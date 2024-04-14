@@ -7,16 +7,16 @@ import pyttsx3
 from user_history import store_user_history
 from transformers import BlipForConditionalGeneration, BlipProcessor
 import torch
-import io
 
-# Function to load the BLIP model and processor
+
+
 def load_model():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = BlipForConditionalGeneration.from_pretrained("Salesforce/blip-image-captioning-base").to(device)
     processor = BlipProcessor.from_pretrained("Salesforce/blip-image-captioning-base")
     return model, processor, device
 
-# Function to preprocess the image
+
 def preprocess_image(image):
     image_for_model = image.resize((384, 384))
     transform = transforms.Compose([
@@ -26,7 +26,7 @@ def preprocess_image(image):
     image_for_model = transform(image_for_model)
     return image_for_model.unsqueeze(0)
 
-# Function to generate the image caption
+
 def generate_caption(_image):
     model, processor, device = load_model()
     image_preprocessed = preprocess_image(_image).to(device)
@@ -38,14 +38,12 @@ def generate_caption(_image):
 
     return caption
 
-# Function to speak the caption
 def speak_caption(caption):
     engine = pyttsx3.init()
-    engine.setProperty('rate', 150)  # Set speech rate
+    engine.setProperty('rate', 150)  
     engine.say(caption)
     engine.runAndWait()
 
-# Modified function to save feedback with the username
 def save_feedback(username, feedback):
     feedback_file = "user_feedback.txt"
     with open(feedback_file, "a") as file:
@@ -62,15 +60,29 @@ def app(username):
     if upload_method == "File":
         uploaded_file = st.file_uploader("Choose an image file", type=["jpg", "jpeg", "png"])
         if uploaded_file:
-            image = Image.open(uploaded_file).convert("RGB")
-            image = image.resize((512, 512))
+            try:
+                
+                if uploaded_file.type.startswith('image/'):
+                    image = Image.open(uploaded_file).convert("RGB")
+                    image = image.resize((512, 512))
+                else:
+                    st.error("Unsupported file type. Please upload an image file.")
+            except Exception as e:
+                st.error(f"Error loading image: {e}")
     elif upload_method == "URL":
         url = st.text_input("Enter an image URL")
         if url:
             try:
                 response = requests.get(url)
-                image = Image.open(BytesIO(response.content)).convert("RGB")
-                image = image.resize((512, 512))
+                if response.status_code == 200:
+                    
+                    if 'image' in response.headers['Content-Type']:
+                        image = Image.open(BytesIO(response.content)).convert("RGB")
+                        image = image.resize((512, 512))
+                    else:
+                        st.error("Unsupported content type. Please provide a URL to an image.")
+                else:
+                    st.error(f"Failed to fetch image from URL. Status code: {response.status_code}")
             except Exception as e:
                 st.error(f"Error loading image: {e}")
 
@@ -80,9 +92,8 @@ def app(username):
             caption = generate_caption(image)
             st.success(f"Caption: {caption}")
             speak_caption(caption)
-            store_user_history(username, image, caption)  # Assuming implementation for storing user history
-
-        # Feedback section
+            store_user_history(username, image, caption)  
+        
         st.subheader("Share Your Feedback")
         feedback = st.text_area("Please share your feedback.")
         submit_feedback = st.button("Submit Feedback")
@@ -95,5 +106,5 @@ def app(username):
                 st.error("Please provide your feedback before submitting.")
 
 if __name__ == "__main__":
-    username = st.text_input("Enter your username", "Demo User")
-    app(username)
+   
+    app()

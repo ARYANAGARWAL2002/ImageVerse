@@ -1,14 +1,5 @@
 /* style.css */
 
-
-
-
-
-.stTextInput>div>div>input {
-    border-radius: 20px;
-    font-family: Arial, sans-serif; /* Set input font */
-}
-
 .stButton>button {
     border-radius: 20px;
     border: 1px solid #4CAF50;

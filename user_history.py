@@ -10,15 +10,15 @@ def show_history_page(username):
     user_history = load_user_history(username)
 
     if user_history:
-        cols = st.columns(2)  # Display images in 2 columns
+        cols = st.columns(2)  
         col_idx = 0
         for i, (image_bytes, caption) in enumerate(user_history, start=1):
             image = Image.frombytes("RGB", (512, 512), image_bytes)
-            image.thumbnail((300, 300))  # Resize the image to a maximum of 300x300 pixels
+            image.thumbnail((300, 300))  
             with cols[col_idx]:
                 st.subheader(f"Image {i}")
                 st.image(image, caption=f"Caption: {caption}", use_column_width=True)
-            col_idx = (col_idx + 1) % 2  # Alternate between columns
+            col_idx = (col_idx + 1) % 2  
     else:
         st.warning("You don't have any history yet. Start captioning images to see them here!")
 

@@ -1,7 +1,7 @@
 import streamlit as st
 st.set_page_config(
         page_title="ImageVerse",
-        page_icon="📷",  # Camera icon
+        page_icon="📷",  
         layout="wide",
         initial_sidebar_state="expanded"
     )
@@ -23,10 +23,6 @@ def main():
     if 'username' not in st.session_state:
         st.session_state.username = ''
 
-   
-    
-
-    # Navigation
     if st.session_state.user_authenticated:
         with st.sidebar:
             st.header(f"Welcome, {st.session_state.username}!")
