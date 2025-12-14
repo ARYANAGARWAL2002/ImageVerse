@@ -13,11 +13,11 @@ import user_history
 import ocr
 from image_compression import main as image_compression_main
 import about
-
+import data_analysis  # ✅ NEW: Import the data insights module
 
 
 def main():
-    # Initialize session state variables
+    
     if 'user_authenticated' not in st.session_state:
         st.session_state.user_authenticated = False
     if 'username' not in st.session_state:
@@ -26,7 +26,14 @@ def main():
     if st.session_state.user_authenticated:
         with st.sidebar:
             st.header(f"Welcome, {st.session_state.username}!")
-            page = st.radio("Go to", ["Image Captioner", "User History", "OCR", "Image Compression" ,"About"])
+            page = st.radio("Go to", [
+                "Image Captioner", 
+                "User History", 
+                "OCR", 
+                "Image Compression", 
+                "Data Insights",  # ✅ NEW PAGE
+                "About"
+            ])
 
         if page == "Image Captioner":
             image_captioning.app(st.session_state.username)
@@ -36,6 +43,8 @@ def main():
             ocr.ocr_app()
         elif page == "Image Compression":
             image_compression_main()
+        elif page == "Data Insights":  # ✅ Page logic
+            data_analysis.show_data_dashboard()
         elif page == "About":
             about.show_about_page()
     else:

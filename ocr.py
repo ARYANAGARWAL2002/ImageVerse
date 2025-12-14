@@ -7,7 +7,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Paragraph
 from reportlab.lib.styles import getSampleStyleSheet
 from docx import Document
-
+from user_database import store_user_history  
 
 def preprocess_image(image):
     image = image.convert('L')
@@ -44,12 +44,14 @@ def format_text(text, font_style):
 
 def ocr_app():
     st.title("OCR (Optical Character Recognition)")
-    st.write(""" This application allows you to upload an image containing text, and it will use OCR to extract the text from the image. """)
+    st.write("This application allows you to upload an image containing text, and it will extract the text using OCR.")
+
     uploaded_image = st.file_uploader("Upload an image", type=["jpg", "jpeg", "png"])
     if uploaded_image is not None:
         try:
-            image = Image.open(uploaded_image)
+            image = Image.open(uploaded_image).convert("RGB")
             st.image(image, caption="Uploaded Image", use_column_width=True)
+            original_size = len(uploaded_image.getvalue())  
         except Exception as e:
             st.error(f"Error loading the image: {e}")
             return
@@ -73,6 +75,7 @@ def ocr_app():
             else:
                 st.subheader("OCR Result:")
                 st.write(format_text(ocr_text, font_style), unsafe_allow_html=True)
+
                 st.subheader("Image with Bounding Boxes:")
                 st.image(annotated_image, caption="Annotated Image", use_column_width=True)
 
@@ -80,29 +83,26 @@ def ocr_app():
                 word_bytes = generate_word(ocr_text)
                 txt_bytes = ocr_text.encode('utf-8')
 
-                if pdf_bytes is not None:
-                    st.download_button(
-                        label="Download as PDF",
-                        data=pdf_bytes,
-                        file_name="ocr_output.pdf",
-                        mime="application/pdf"
-                    )
+                if pdf_bytes:
+                    st.download_button("Download as PDF", pdf_bytes, "ocr_output.pdf", "application/pdf")
+                if word_bytes:
+                    st.download_button("Download as Word", word_bytes, "ocr_output.docx", 
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                if txt_bytes:
+                    st.download_button("Download as TXT", txt_bytes, "ocr_output.txt", "text/plain")
 
-                if word_bytes is not None:
-                    st.download_button(
-                        label="Download as Word",
-                        data=word_bytes,
-                        file_name="ocr_output.docx",
-                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                
+                if 'username' in st.session_state:
+                    store_user_history(
+                        username=st.session_state['username'],
+                        image_obj=image,
+                        caption="(OCR only)",
+                        feature_used="OCR",  
+                        ocr_text=ocr_text,
+                        original_size=original_size,
+                        compressed_size=original_size
                     )
-
-                if txt_bytes is not None:
-                    st.download_button(
-                        label="Download as TXT",
-                        data=txt_bytes,
-                        file_name="ocr_output.txt",
-                        mime="text/plain"
-                    )
+                    st.success("✅ OCR logged in user history.")
 
 def generate_pdf(ocr_text):
     try:

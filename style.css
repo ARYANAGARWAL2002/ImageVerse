@@ -1,4 +1,4 @@
-/* style.css */
+
 
 .stButton>button {
     border-radius: 20px;
@@ -8,7 +8,7 @@
     padding: 10px 24px;
     cursor: pointer;
     font-size: 18px;
-    font-family: Arial, sans-serif; /* Set button font */
+    font-family: Arial, sans-serif; 
 }
 
 .stButton>button:hover {
